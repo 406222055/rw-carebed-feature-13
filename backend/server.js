@@ -79,7 +79,7 @@ const transitions = {
   },
   resubmit: {
     role: "family",
-    from: "rejected",
+    from: ["rejected", "withdrawn"],
     to: "submitted",
     action: "resubmit",
     note: "补充材料后重新提交，并重新预占床位"
@@ -94,7 +94,13 @@ function ensureRuntimeFile() {
 
 function readStore() {
   ensureRuntimeFile();
-  return JSON.parse(fs.readFileSync(RUNTIME_FILE, "utf8"));
+  const store = JSON.parse(fs.readFileSync(RUNTIME_FILE, "utf8"));
+  for (const reservation of store.reservations) {
+    if (reservation.withdrawCount === undefined) {
+      reservation.withdrawCount = 0;
+    }
+  }
+  return store;
 }
 
 function writeStore(store) {
@@ -166,6 +172,7 @@ function summarize(store) {
   const totalDeposit = reservations
     .filter(item => item.status === "deposit_confirmed")
     .reduce((sum, item) => sum + Number(item.depositAmount || 0), 0);
+  const totalWithdrawCount = reservations.reduce((sum, item) => sum + (item.withdrawCount || 0), 0);
 
   return {
     bedsTotal: beds.length,
@@ -174,7 +181,8 @@ function summarize(store) {
     bedsOccupied: beds.filter(item => item.status === "occupied").length,
     pendingReservations: reservations.filter(item => pendingStatuses.includes(item.status)).length,
     rejectedReservations: reservations.filter(item => item.status === "rejected").length,
-    confirmedDepositAmount: totalDeposit
+    confirmedDepositAmount: totalDeposit,
+    totalWithdrawCount
   };
 }
 
@@ -293,6 +301,7 @@ function createReservation(store, input) {
     attachments: normalizeAttachments(input),
     history: [],
     version: 1,
+    withdrawCount: 0,
     createdAt: now(),
     updatedAt: now()
   };
@@ -335,8 +344,12 @@ function applyAction(store, reservationId, actionName, role, input) {
     releaseBed(store, reservation);
     reservation.rejectReason = "";
     reservation.status = transition.to;
+    reservation.withdrawCount = (reservation.withdrawCount || 0) + 1;
     appendHistory(reservation, role, transition.action, fromStatus, transition.to, input.note || transition.note);
   } else if (actionName === "resubmit") {
+    if (fromStatus === "withdrawn" && (reservation.withdrawCount || 0) >= 2) {
+      throw Object.assign(new Error("该预约累计已撤回2次，达到上限，不能再次提交，请联系接待员处理"), { status: 409 });
+    }
     const attachments = normalizeAttachments(input);
     validateReservationInput({
       ...reservation,

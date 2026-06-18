@@ -70,7 +70,8 @@ function renderStats() {
     ["已入住", stats.bedsOccupied],
     ["待处理", stats.pendingReservations],
     ["已驳回", stats.rejectedReservations],
-    ["已确认押金", `¥${stats.confirmedDepositAmount}`]
+    ["已确认押金", `¥${stats.confirmedDepositAmount}`],
+    ["累计撤回", `${stats.totalWithdrawCount} 次`]
   ];
   statsGrid.innerHTML = items.map(([label, value]) => `
     <article class="stat">
@@ -94,6 +95,15 @@ function renderReservations() {
       <span class="attachment">${entry.name}</span>
     `).join("");
 
+    const withdrawCount = item.withdrawCount || 0;
+    const withdrawInfo = withdrawCount > 0 ? `
+      <div class="meta"><span>历史撤回</span><strong>${withdrawCount} 次</strong></div>
+    ` : "";
+
+    const withdrawWarning = item.status === "withdrawn" && withdrawCount >= 2 ? `
+      <div class="warning">该预约已累计撤回 ${withdrawCount} 次，达到上限，无法再次提交</div>
+    ` : "";
+
     return `
       <article class="reservation-card">
         <div class="reservation-head">
@@ -110,6 +120,8 @@ function renderReservations() {
           <div class="meta"><span>更新时间</span><strong>${formatTime(item.updatedAt)}</strong></div>
         </div>
         ${item.rejectReason ? `<div class="meta"><span>驳回原因</span><strong>${item.rejectReason}</strong></div>` : ""}
+        ${withdrawInfo}
+        ${withdrawWarning}
         <div class="attachments">${attachments}</div>
         <div class="actions">${actions || "<span class=\"muted\">当前角色暂无可操作动作</span>"}</div>
         <ul class="history">${history}</ul>
@@ -137,6 +149,13 @@ function getActions(item) {
     }
     if (item.status === "rejected") {
       return [{ name: "resubmit", label: "补材料重提" }];
+    }
+    if (item.status === "withdrawn") {
+      const remaining = 2 - (item.withdrawCount || 0);
+      if (remaining > 0) {
+        return [{ name: "resubmit", label: "重新提交", className: "" }];
+      }
+      return [];
     }
   }
   if (role === "reception" && item.status === "submitted") {

@@ -33,6 +33,7 @@ CREATE TABLE reservations (
   ),
   reject_reason TEXT,
   version INTEGER NOT NULL DEFAULT 1,
+  withdraw_count INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (bed_id) REFERENCES beds(id)
