@@ -96,10 +96,6 @@ function renderReservations() {
     `).join("");
 
     const withdrawCount = item.withdrawCount || 0;
-    const withdrawInfo = withdrawCount > 0 ? `
-      <div class="meta"><span>历史撤回</span><strong>${withdrawCount} 次</strong></div>
-    ` : "";
-
     const withdrawWarning = item.status === "withdrawn" && withdrawCount >= 2 ? `
       <div class="warning">该预约已累计撤回 ${withdrawCount} 次，达到上限，无法再次提交</div>
     ` : "";
@@ -118,9 +114,9 @@ function renderReservations() {
           <div class="meta"><span>床位</span><strong>${item.bed ? item.bed.code : "未占用"}</strong></div>
           <div class="meta"><span>押金</span><strong>¥${item.depositAmount}</strong></div>
           <div class="meta"><span>更新时间</span><strong>${formatTime(item.updatedAt)}</strong></div>
+          <div class="meta"><span>历史撤回</span><strong>${withdrawCount} 次</strong></div>
         </div>
         ${item.rejectReason ? `<div class="meta"><span>驳回原因</span><strong>${item.rejectReason}</strong></div>` : ""}
-        ${withdrawInfo}
         ${withdrawWarning}
         <div class="attachments">${attachments}</div>
         <div class="actions">${actions || "<span class=\"muted\">当前角色暂无可操作动作</span>"}</div>
